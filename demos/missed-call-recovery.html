@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missed-Call Recovery — Interactive Demo (HVAC, Plumbing &amp; Dental)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1a2335;
+    --border: #263248;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #10b981;
+    --accent-soft: rgba(16, 185, 129, 0.14);
+    --blue: #38bdf8;
+    --blue-soft: rgba(56, 189, 248, 0.14);
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --phone-bg: #0f172a;
+    --bubble-in: #1e293b;
+    --bubble-out: #0284c7;
+    --radius: 16px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  body.mode-dental {
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, 0.14);
+    --bubble-out: #0d9488;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font);
+    background: radial-gradient(circle at top left, #152238 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+
+  .app {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 20px 40px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    background: rgba(17, 24, 39, 0.9);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .brand h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .mode-switch {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .mode-btn:hover {
+    color: var(--text);
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #06131a;
+  }
+
+  .safe-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  /* Split Grid */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 920px) {
+    .split {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .panel-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .panel-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Stepper */
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .step-chip {
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s ease;
+  }
+
+  .step-chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  .step-chip.done {
+    border-color: rgba(16, 185, 129, 0.45);
+    color: var(--accent);
+  }
+
+  /* Phone Frame */
+  .phone {
+    background: #050811;
+    border: 2px solid #334155;
+    border-radius: 34px;
+    padding: 12px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+
+  .phone-screen {
+    background: var(--phone-bg);
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 555px;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: #0b1222;
+  }
+
+  .notch {
+    width: 72px;
+    height: 16px;
+    background: #020617;
+    border-radius: 999px;
+  }
+
+  .phone-app-bar {
+    padding: 10px 16px 12px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .biz-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .biz-meta {
+    margin-left: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .biz-name {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .biz-status {
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .chat-body {
+    flex: 1;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    max-height: 410px;
+  }
+
+  /* Missed call banner */
+  .missed-card {
+    background: var(--red-soft);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .missed-ring {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    margin: 0 auto 8px;
+    background: rgba(239, 68, 68, 0.2);
+    border: 2px solid var(--red);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    animation: pulse 1.6s infinite;
+  }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+    70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+
+  .missed-card h3 {
+    font-size: 14px;
+    color: #fecaca;
+    margin-bottom: 2px;
+  }
+
+  .missed-card p {
+    font-size: 12px;
+    color: #fca5a5;
+  }
+
+  /* Bubbles */
+  .msg {
+    max-width: 86%;
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    animation: fadeUp 0.22s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.ai {
+    align-self: flex-end;
+    background: var(--bubble-out);
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg.user {
+    align-self: flex-start;
+    background: var(--bubble-in);
+    color: var(--text);
+    border: 1px solid #2e3c54;
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-meta {
+    display: block;
+    font-size: 10px;
+    opacity: 0.78;
+    margin-top: 4px;
+  }
+
+  /* Booked Card */
+  .booked-card {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 14px;
+    padding: 12px;
+    animation: fadeUp 0.25s ease;
+  }
+
+  .booked-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #051310;
+    background: var(--accent);
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+
+  .booked-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .booked-label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .booked-val {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* Phone Actions Footer */
+  .phone-actions {
+    padding: 12px 14px 14px;
+    background: #0b1222;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .action-hint {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .btn:hover {
+    border-color: var(--accent);
+    background: #223049;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #06131a;
+    border-color: var(--accent);
+    font-weight: 700;
+    width: 100%;
+  }
+
+  .btn-primary:hover {
+    background: #34d399;
+    border-color: #34d399;
+  }
+
+  body.mode-dental .btn-primary:hover {
+    background: #5eead4;
+    border-color: #5eead4;
+  }
+
+  .btn-sm {
+    font-size: 11.5px;
+    padding: 6px 10px;
+  }
+
+  .btn-danger {
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.12);
+  }
+
+  .btn-danger:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: var(--red);
+  }
+
+  /* ROI Calculator */
+  .roi-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .hero-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .hero-kpis {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .kpi-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .kpi-card.highlight {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(15, 23, 42, 0.95));
+    border-color: rgba(16, 185, 129, 0.55);
+  }
+
+  body.mode-dental .kpi-card.highlight {
+    background: linear-gradient(135deg, rgba(45, 212, 191, 0.18), rgba(15, 23, 42, 0.95));
+    border-color: rgba(45, 212, 191, 0.55);
+  }
+
+  .kpi-label {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .kpi-value {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .kpi-card.highlight .kpi-value {
+    color: var(--accent);
+  }
+
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .mini-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 560px) {
+    .mini-kpis {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .mini-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .mini-box .lbl {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .mini-box .val {
+    font-size: 18px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  /* Controls */
+  .controls {
+    display: grid;
+    gap: 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .ctrl-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ctrl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ctrl-top label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .num-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+
+  .num-wrap span {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .num-wrap input[type="number"] {
+    width: 72px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: right;
+    outline: none;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Retainer Toggle */
+  .tier-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .tier-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+
+  .tier-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .tier-price {
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .tier-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Visual Bar Comparison */
+  .bar-panel {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .bar-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .bar-item {
+    margin-bottom: 12px;
+  }
+
+  .bar-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+
+  .bar-track {
+    height: 16px;
+    background: var(--surface);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.28s ease;
+  }
+
+  .bar-fill.rev {
+    background: var(--accent);
+  }
+
+  .bar-fill.cost {
+    background: var(--amber);
+  }
+
+  /* Disclaimer */
+  .disclaimer {
+    font-size: 11.5px;
+    color: var(--muted);
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .disclaimer strong {
+    color: #fde68a;
+  }
+
+  .pitch-notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 680px) {
+    .pitch-notes {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .note-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .note-box strong {
+    display: block;
+    color: var(--accent);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 3px;
+  }
+
+  .footer-bar {
+    margin-top: 18px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body class="mode-hvac">
+<div class="app">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" id="brandMark">AI</div>
+      <div>
+        <h1>Missed-Call Recovery Live Demo</h1>
+        <p id="oppSubtitle">HVAC &amp; Plumbing Instant Text-Back + After-Hours Triage</p>
+      </div>
+    </div>
+
+    <div class="mode-switch" role="tablist" aria-label="Demo Industry Mode">
+      <button type="button" class="mode-btn active" id="btnHvac" role="tab" aria-selected="true">HVAC / Plumbing</button>
+      <button type="button" class="mode-btn" id="btnDental" role="tab" aria-selected="false">Dental Clinic</button>
+    </div>
+
+    <span class="safe-pill">Offline-Ready &bull; Zero External Requests</span>
+  </header>
+
+  <!-- Main Split Screen -->
+  <main class="split">
+    <!-- Left: Interactive Phone Simulation -->
+    <section class="panel" aria-label="Interactive Phone Simulation">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Live Phone Simulation</div>
+          <div class="panel-sub">Click through what a caller sees in 8 seconds</div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnResetTop">Reset</button>
+      </div>
+
+      <div class="stepper" id="stepper">
+        <div class="step-chip active" data-step="0">1. Missed</div>
+        <div class="step-chip" data-step="1">2. SMS Back</div>
+        <div class="step-chip" data-step="2">3. AI Triage</div>
+        <div class="step-chip" data-step="3">4. Booked</div>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="status-bar">
+            <span id="statusTime">6:42 PM</span>
+            <div class="notch" aria-hidden="true"></div>
+            <span>5G &bull; 92%</span>
+          </div>
+
+          <div class="phone-app-bar">
+            <div class="biz-avatar" id="bizAvatar">AC</div>
+            <div class="biz-meta">
+              <div class="biz-name" id="bizName">Gulf Coast Cooling &amp; Plumbing</div>
+              <div class="biz-status" id="bizStatus">Auto Text-Back Active &bull; Avg reply 8s</div>
+            </div>
+          </div>
+
+          <div class="chat-body" id="chatBody">
+            <!-- Dynamically populated -->
+          </div>
+
+          <div class="phone-actions" id="phoneActions">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Live ROI Calculator -->
+    <section class="panel roi-grid" aria-label="Live ROI Calculator">
+      <div class="panel-header" style="margin-bottom: 0;">
+        <div>
+          <div class="panel-title">Live ROI Calculator (Modeled Estimate)</div>
+          <div class="panel-sub">Plug in the owner&rsquo;s numbers to compare recovered revenue vs. monthly retainer</div>
+        </div>
+      </div>
+
+      <div class="hero-kpis">
+        <div class="kpi-card highlight">
+          <div class="kpi-label">Est. Monthly Revenue Recovered</div>
+          <div class="kpi-value" id="kpiRevenue">$11,821</div>
+          <div class="kpi-sub" id="kpiRevenueSub">~18.2 recovered jobs/mo at $650 avg</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Net Monthly Gain vs. Retainer</div>
+          <div class="kpi-value" id="kpiNetGain">$11,322</div>
+          <div class="kpi-sub" id="kpiRoiSub">23.7&times; modeled return on $499/mo</div>
+        </div>
+      </div>
+
+      <div class="mini-kpis">
+        <div class="mini-box">
+          <div class="lbl">Est. Missed Calls / Mo</div>
+          <div class="val" id="kpiMissedMo">52</div>
+        </div>
+        <div class="mini-box">
+          <div class="lbl">Est. Recovered / Mo</div>
+          <div class="val" id="kpiRecoveredMo">18.2</div>
+        </div>
+        <div class="mini-box">
+          <div class="lbl">Break-Even Volume</div>
+          <div class="val" id="kpiBreakEven">1 job</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl-top">
+            <label for="missedRange">Missed Calls per Week</label>
+            <div class="num-wrap">
+              <input type="number" id="missedNum" min="1" max="80" step="1" value="12" aria-label="Missed calls per week">
+              <span>/wk</span>
+            </div>
+          </div>
+          <input type="range" id="missedRange" min="1" max="50" step="1" value="12">
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-top">
+            <label for="valueRange" id="valueLabel">Average Job Value</label>
+            <div class="num-wrap">
+              <span>$</span>
+              <input type="number" id="valueNum" min="50" max="10000" step="25" value="650" aria-label="Average job or patient value">
+            </div>
+          </div>
+          <input type="range" id="valueRange" min="100" max="3000" step="25" value="650">
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-top">
+            <label for="rateRange">Assumed SMS-to-Booking Recovery Rate</label>
+            <div class="num-wrap">
+              <input type="number" id="rateNum" min="5" max="80" step="1" value="35" aria-label="Recovery rate percentage">
+              <span>%</span>
+            </div>
+          </div>
+          <input type="range" id="rateRange" min="10" max="75" step="5" value="35">
+        </div>
+
+        <div class="ctrl-row">
+          <label style="font-size: 13px; font-weight: 600;">Monthly Service Retainer</label>
+          <div class="tier-row">
+            <button type="button" class="tier-btn" data-retainer="349" id="tier349">
+              <div class="tier-price">$349/mo</div>
+              <div class="tier-desc">Starter: Instant SMS text-back + alerts</div>
+            </button>
+            <button type="button" class="tier-btn active" data-retainer="499" id="tier499">
+              <div class="tier-price">$499/mo</div>
+              <div class="tier-desc">Growth: SMS + AI triage + slot booking</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bar-panel">
+        <div class="bar-title">
+          <span>Monthly Comparison (Modeled Estimate)</span>
+          <span style="color: var(--accent); font-size: 11.5px;" id="annualProjection">~$141,852/yr est. recovered</span>
+        </div>
+        <div class="bar-item">
+          <div class="bar-meta">
+            <span>Est. Monthly Revenue Recovered</span>
+            <strong id="barRevLabel">$11,821</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill rev" id="barRevFill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-meta">
+            <span>Monthly Retainer Cost</span>
+            <strong id="barCostLabel">$499</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill cost" id="barCostFill" style="width: 4.2%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pitch-notes" id="pitchNotes">
+        <!-- Populated per mode -->
+      </div>
+
+      <div class="disclaimer">
+        <strong>Modeled Estimate:</strong> Projections use 4.33 weeks/month and your entered missed-call volume, average ticket, and assumed SMS recovery rate. Illustrative sales-demo estimate only&mdash;not a revenue guarantee. Actual results depend on call intent, speed of follow-up, local competition, and seasonality.
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-bar">
+    Sample Demo Only &bull; Uses fictional caller names &amp; placeholder phone numbers (555) &bull; Zero data sent or stored &bull; Ready for screen-share pitch
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SCENARIOS = {
+    hvac: {
+      bodyClass: "mode-hvac",
+      oppSubtitle: "HVAC & Plumbing Instant Text-Back + After-Hours Triage",
+      bizAvatar: "AC",
+      bizName: "Example HVAC & Plumbing",
+      bizStatus: "Auto Text-Back Active \u2022 Avg reply 8s",
+      callerLabel: "Incoming Call \u2022 (337) 555-0194",
+      callerTime: "6:42 PM (After Hours)",
+      defaultMissed: 12,
+      defaultValue: 650,
+      defaultRate: 35,
+      valueLabel: "Average Job Value",
+      unitSingular: "job",
+      unitPlural: "jobs",
+      smsGreeting: "Hi! Sorry we missed your call at Example HVAC & Plumbing. Is this an urgent emergency (no AC / active leak) or a routine service request?",
+      branches: [
+        {
+          id: "emergency",
+          label: "Emergency Leak / No AC",
+          styleClass: "btn-danger",
+          userReply: "Our kitchen pipe is leaking under the sink and water is pooling fast.",
+          aiFollowUp: "Got it — flagging this as an EMERGENCY leak. Quick tip: turn off the shutoff valve under the sink if safe. Which priority window works for a tech dispatch?",
+          issueLabel: "Active Sink Leak (Urgent)",
+          urgency: "HIGH — Priority",
+          estValue: "$480\u2013$950",
+          dispatchNote: "On-call tech alerted via SMS",
+          slots: [
+            "Tonight 7:30 PM (Priority)",
+            "Tomorrow 7:00 AM",
+            "Tomorrow 9:00 AM"
+          ]
+        },
+        {
+          id: "routine",
+          label: "Routine Tune-Up / Quote",
+          styleClass: "",
+          userReply: "Not an emergency — looking to schedule a seasonal AC tune-up and filter check.",
+          aiFollowUp: "Sounds good! We have a tune-up special open this week. Which appointment slot works best for you?",
+          issueLabel: "AC Seasonal Tune-Up",
+          urgency: "STANDARD — Scheduled",
+          estValue: "$189\u2013$350",
+          dispatchNote: "Added to daytime dispatch board",
+          slots: [
+            "Thu 9:00 AM",
+            "Fri 1:00 PM",
+            "Mon 10:30 AM"
+          ]
+        }
+      ],
+      notes: [
+        { title: "Why It Converts", text: "78% of callers with a leak or dead AC move to the next Google listing if voicemail picks up." },
+        { title: "After-Hours Gap", text: "Most local shops close 5 PM Friday\u2013Monday; one saved weekend job pays the whole month." },
+        { title: "Simple Setup", text: "Forwards missed calls only\u2014your team keeps its existing business phone number." }
+      ]
+    },
+    dental: {
+      bodyClass: "mode-dental",
+      oppSubtitle: "Dental Clinic Missed-Call Recovery + Patient Triage",
+      bizAvatar: "DC",
+      bizName: "Example Family Dental",
+      bizStatus: "Patient Recovery Active \u2022 Avg reply 6s",
+      callerLabel: "Incoming Call \u2022 (337) 555-0148",
+      callerTime: "4:18 PM (Fri Closed)",
+      defaultMissed: 10,
+      defaultValue: 480,
+      defaultRate: 35,
+      valueLabel: "Avg. New Patient / Visit Value",
+      unitSingular: "patient",
+      unitPlural: "patients",
+      smsGreeting: "Hi! Thanks for calling Example Family Dental\u2014we\u2019re helping another patient right now. Are you experiencing tooth pain / an emergency, or looking to book a cleaning?",
+      branches: [
+        {
+          id: "pain",
+          label: "Tooth Pain / Emergency",
+          styleClass: "btn-danger",
+          userReply: "I chipped a back molar and it\u2019s throbbing when I drink anything cold.",
+          aiFollowUp: "I\u2019m sorry you\u2019re dealing with that! We hold same-day/next-day emergency spots for pain. Which time works best for Dr. Taylor to see you?",
+          issueLabel: "Chipped Molar / Tooth Pain",
+          urgency: "URGENT — Priority Hold",
+          estValue: "$350\u2013$1,200",
+          dispatchNote: "Front desk flagged for morning confirm",
+          slots: [
+            "Mon 8:15 AM (Emergency)",
+            "Mon 11:00 AM",
+            "Tue 8:30 AM"
+          ]
+        },
+        {
+          id: "cleaning",
+          label: "Cleaning / New Patient",
+          styleClass: "",
+          userReply: "Just looking to book a routine cleaning and exam as a new patient.",
+          aiFollowUp: "We\u2019d love to welcome you! We accept most major PPO plans. Which new-patient cleaning slot fits your schedule?",
+          issueLabel: "New Patient Cleaning & Exam",
+          urgency: "STANDARD — Hygiene",
+          estValue: "$250\u2013$480",
+          dispatchNote: "Intake form link queued automatically",
+          slots: [
+            "Wed 9:30 AM",
+            "Thu 2:00 PM",
+            "Fri 10:00 AM"
+          ]
+        }
+      ],
+      notes: [
+        { title: "Closed-Friday Leak", text: "Many clinics close Friday afternoon & weekends\u2014missed callers book whichever office texts back first." },
+        { title: "Front-Desk Relief", text: "While staff check out a patient in person, AI catches every rollover ring silently." },
+        { title: "Zero HIPAA Risk Note", text: "Demo collects basic scheduling intent only; no sensitive medical history in SMS triage." }
+      ]
+    }
+  };
+
+  var state = {
+    mode: "hvac",
+    step: 0,
+    branch: null,
+    selectedSlot: null,
+    retainer: 499
+  };
+
+  var el = {
+    btnHvac: document.getElementById("btnHvac"),
+    btnDental: document.getElementById("btnDental"),
+    oppSubtitle: document.getElementById("oppSubtitle"),
+    statusTime: document.getElementById("statusTime"),
+    bizAvatar: document.getElementById("bizAvatar"),
+    bizName: document.getElementById("bizName"),
+    bizStatus: document.getElementById("bizStatus"),
+    stepper: document.getElementById("stepper"),
+    chatBody: document.getElementById("chatBody"),
+    phoneActions: document.getElementById("phoneActions"),
+    btnResetTop: document.getElementById("btnResetTop"),
+    missedRange: document.getElementById("missedRange"),
+    missedNum: document.getElementById("missedNum"),
+    valueRange: document.getElementById("valueRange"),
+    valueNum: document.getElementById("valueNum"),
+    valueLabel: document.getElementById("valueLabel"),
+    rateRange: document.getElementById("rateRange"),
+    rateNum: document.getElementById("rateNum"),
+    tier349: document.getElementById("tier349"),
+    tier499: document.getElementById("tier499"),
+    kpiRevenue: document.getElementById("kpiRevenue"),
+    kpiRevenueSub: document.getElementById("kpiRevenueSub"),
+    kpiNetGain: document.getElementById("kpiNetGain"),
+    kpiRoiSub: document.getElementById("kpiRoiSub"),
+    kpiMissedMo: document.getElementById("kpiMissedMo"),
+    kpiRecoveredMo: document.getElementById("kpiRecoveredMo"),
+    kpiBreakEven: document.getElementById("kpiBreakEven"),
+    annualProjection: document.getElementById("annualProjection"),
+    barRevLabel: document.getElementById("barRevLabel"),
+    barCostLabel: document.getElementById("barCostLabel"),
+    barRevFill: document.getElementById("barRevFill"),
+    barCostFill: document.getElementById("barCostFill"),
+    pitchNotes: document.getElementById("pitchNotes")
+  };
+
+  function fmtMoney(num) {
+    var rounded = Math.round(num);
+    var sign = rounded < 0 ? "-" : "";
+    return sign + "$" + Math.abs(rounded).toLocaleString("en-US");
+  }
+
+  function clearEl(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function addBubble(text, who, metaText) {
+    var div = document.createElement("div");
+    div.className = "msg " + who;
+    div.appendChild(document.createTextNode(text));
+    if (metaText) {
+      var meta = document.createElement("span");
+      meta.className = "msg-meta";
+      meta.textContent = metaText;
+      div.appendChild(meta);
+    }
+    el.chatBody.appendChild(div);
+    el.chatBody.scrollTop = el.chatBody.scrollHeight;
+  }
+
+  function updateStepper() {
+    var chips = el.stepper.querySelectorAll(".step-chip");
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.remove("active", "done");
+      if (i < state.step) {
+        chips[i].classList.add("done");
+      } else if (i === state.step) {
+        chips[i].classList.add("active");
+      }
+    }
+  }
+
+  function renderPhone() {
+    var sc = SCENARIOS[state.mode];
+    clearEl(el.chatBody);
+    clearEl(el.phoneActions);
+
+    el.bizAvatar.textContent = sc.bizAvatar;
+    el.bizName.textContent = sc.bizName;
+    el.bizStatus.textContent = sc.bizStatus;
+    el.statusTime.textContent = state.mode === "hvac" ? "6:42 PM" : "4:18 PM";
+    updateStepper();
+
+    // Always show missed call banner at top
+    var missedCard = document.createElement("div");
+    missedCard.className = "missed-card";
+    var ring = document.createElement("div");
+    ring.className = "missed-ring";
+    ring.textContent = "\u260E";
+    var mh = document.createElement("h3");
+    mh.textContent = "Missed Call Captured";
+    var mp = document.createElement("p");
+    mp.textContent = sc.callerLabel + " \u2022 " + sc.callerTime;
+    missedCard.appendChild(ring);
+    missedCard.appendChild(mh);
+    missedCard.appendChild(mp);
+    el.chatBody.appendChild(missedCard);
+
+    if (state.step === 0) {
+      var hint0 = document.createElement("div");
+      hint0.className = "action-hint";
+      hint0.textContent = "Step 1: Trigger instant missed-call text-back";
+      var goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "btn btn-primary";
+      goBtn.textContent = "Simulate Missed Call \u2192 Send SMS (8s)";
+      goBtn.addEventListener("click", function () {
+        state.step = 1;
+        renderPhone();
+      });
+      el.phoneActions.appendChild(hint0);
+      el.phoneActions.appendChild(goBtn);
+      return;
+    }
+
+    // Step >= 1: Instant SMS text-back
+    addBubble(sc.smsGreeting, "ai", "Automated SMS \u2022 Sent in 8 seconds");
+
+    if (state.step === 1) {
+      var hint1 = document.createElement("div");
+      hint1.className = "action-hint";
+      hint1.textContent = "Step 2: Pick how the caller replies to test AI triage";
+      var row1 = document.createElement("div");
+      row1.className = "choice-row";
+      sc.branches.forEach(function (br) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn " + br.styleClass;
+        b.textContent = br.label;
+        b.addEventListener("click", function () {
+          state.branch = br;
+          state.step = 2;
+          renderPhone();
+        });
+        row1.appendChild(b);
+      });
+      el.phoneActions.appendChild(hint1);
+      el.phoneActions.appendChild(row1);
+      return;
+    }
+
+    // Step >= 2: Caller reply + AI triage follow-up
+    if (state.branch) {
+      addBubble(state.branch.userReply, "user", "Caller Reply \u2022 Sample");
+      addBubble(state.branch.aiFollowUp, "ai", "AI Triage \u2022 Slot Offer");
+    }
+
+    if (state.step === 2 && state.branch) {
+      var hint2 = document.createElement("div");
+      hint2.className = "action-hint";
+      hint2.textContent = "Step 3: Choose an open slot to confirm booking";
+      var row2 = document.createElement("div");
+      row2.className = "choice-row";
+      state.branch.slots.forEach(function (slot) {
+        var sb = document.createElement("button");
+        sb.type = "button";
+        sb.className = "btn btn-sm";
+        sb.textContent = slot;
+        sb.addEventListener("click", function () {
+          state.selectedSlot = slot;
+          state.step = 3;
+          renderPhone();
+        });
+        row2.appendChild(sb);
+      });
+      el.phoneActions.appendChild(hint2);
+      el.phoneActions.appendChild(row2);
+      return;
+    }
+
+    // Step 3: Booked!
+    if (state.step === 3 && state.branch && state.selectedSlot) {
+      addBubble("Lock me in for " + state.selectedSlot + ", please.", "user", "Caller Confirmation");
+      addBubble(
+        "You\u2019re all set for " + state.selectedSlot + "! A confirmation text has been sent and our team has your details.",
+        "ai",
+        "Booked & Synced \u2022 Zero Voicemail Lost"
+      );
+
+      var card = document.createElement("div");
+      card.className = "booked-card";
+      var badge = document.createElement("div");
+      badge.className = "booked-badge";
+      badge.textContent = "\u2713 Appointment Recovered";
+      card.appendChild(badge);
+
+      var grid = document.createElement("div");
+      grid.className = "booked-grid";
+
+      var items = [
+        ["Request", state.branch.issueLabel],
+        ["Urgency", state.branch.urgency],
+        ["Booked Slot", state.selectedSlot],
+        ["Est. Ticket", state.branch.estValue],
+        ["Internal Alert", state.branch.dispatchNote],
+        ["Lead Source", "Missed Call SMS"]
+      ];
+
+      items.forEach(function (pair) {
+        var box = document.createElement("div");
+        var l = document.createElement("div");
+        l.className = "booked-label";
+        l.textContent = pair[0];
+        var v = document.createElement("div");
+        v.className = "booked-val";
+        v.textContent = pair[1];
+        box.appendChild(l);
+        box.appendChild(v);
+        grid.appendChild(box);
+      });
+
+      card.appendChild(grid);
+      el.chatBody.appendChild(card);
+      el.chatBody.scrollTop = el.chatBody.scrollHeight;
+
+      var hint3 = document.createElement("div");
+      hint3.className = "action-hint";
+      hint3.textContent = "Demo complete! Replay or switch industry above.";
+      var replay = document.createElement("button");
+      replay.type = "button";
+      replay.className = "btn btn-primary";
+      replay.textContent = "Replay Demo";
+      replay.addEventListener("click", function () {
+        state.step = 0;
+        state.branch = null;
+        state.selectedSlot = null;
+        renderPhone();
+      });
+      el.phoneActions.appendChild(hint3);
+      el.phoneActions.appendChild(replay);
+    }
+  }
+
+  function renderNotes() {
+    var sc = SCENARIOS[state.mode];
+    clearEl(el.pitchNotes);
+    sc.notes.forEach(function (n) {
+      var box = document.createElement("div");
+      box.className = "note-box";
+      var st = document.createElement("strong");
+      st.textContent = n.title;
+      box.appendChild(st);
+      box.appendChild(document.createTextNode(n.text));
+      el.pitchNotes.appendChild(box);
+    });
+  }
+
+  function clamp(val, min, max, fallback) {
+    var n = parseFloat(val);
+    if (isNaN(n)) {
+      return fallback;
+    }
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function recalcROI() {
+    var sc = SCENARIOS[state.mode];
+    var missedPerWeek = clamp(el.missedNum.value, 1, 80, sc.defaultMissed);
+    var avgValue = clamp(el.valueNum.value, 50, 10000, sc.defaultValue);
+    var recoveryPct = clamp(el.rateNum.value, 5, 80, sc.defaultRate);
+    var retainer = state.retainer;
+
+    var missedMo = missedPerWeek * 4.33;
+    var recoveredMo = missedMo * (recoveryPct / 100);
+    var revenueMo = recoveredMo * avgValue;
+    var netGain = revenueMo - retainer;
+    var roiMultiple = retainer > 0 ? (revenueMo / retainer) : 0;
+    var breakEven = avgValue > 0 ? Math.ceil(retainer / avgValue) : 0;
+    var annualRev = revenueMo * 12;
+
+    var unitWord = recoveredMo >= 1.5 ? sc.unitPlural : sc.unitSingular;
+    var beWord = breakEven === 1 ? sc.unitSingular : sc.unitPlural;
+
+    el.kpiRevenue.textContent = fmtMoney(revenueMo);
+    el.kpiRevenueSub.textContent = "~" + recoveredMo.toFixed(1) + " recovered " + unitWord + "/mo at " + fmtMoney(avgValue) + " avg";
+    el.kpiNetGain.textContent = fmtMoney(netGain);
+    el.kpiRoiSub.textContent = roiMultiple.toFixed(1) + "\u00d7 modeled gross return on " + fmtMoney(retainer) + "/mo";
+    el.kpiMissedMo.textContent = Math.round(missedMo).toLocaleString("en-US");
+    el.kpiRecoveredMo.textContent = recoveredMo.toFixed(1);
+    el.kpiBreakEven.textContent = breakEven + " " + beWord;
+    el.annualProjection.textContent = "~" + fmtMoney(annualRev) + "/yr est. recovered";
+
+    el.barRevLabel.textContent = fmtMoney(revenueMo);
+    el.barCostLabel.textContent = fmtMoney(retainer);
+
+    var maxBar = Math.max(revenueMo, retainer, 1);
+    el.barRevFill.style.width = Math.max(3, Math.round((revenueMo / maxBar) * 1000) / 10) + "%";
+    el.barCostFill.style.width = Math.max(2, Math.round((retainer / maxBar) * 1000) / 10) + "%";
+  }
+
+  function switchMode(newMode) {
+    state.mode = newMode;
+    state.step = 0;
+    state.branch = null;
+    state.selectedSlot = null;
+
+    var sc = SCENARIOS[newMode];
+    document.body.className = sc.bodyClass;
+    el.oppSubtitle.textContent = sc.oppSubtitle;
+    el.valueLabel.textContent = sc.valueLabel;
+
+    el.btnHvac.classList.toggle("active", newMode === "hvac");
+    el.btnHvac.setAttribute("aria-selected", newMode === "hvac" ? "true" : "false");
+    el.btnDental.classList.toggle("active", newMode === "dental");
+    el.btnDental.setAttribute("aria-selected", newMode === "dental" ? "true" : "false");
+
+    el.missedNum.value = String(sc.defaultMissed);
+    el.missedRange.value = String(sc.defaultMissed);
+    el.valueNum.value = String(sc.defaultValue);
+    el.valueRange.value = String(sc.defaultValue);
+    el.rateNum.value = String(sc.defaultRate);
+    el.rateRange.value = String(sc.defaultRate);
+
+    renderNotes();
+    renderPhone();
+    recalcROI();
+  }
+
+  function syncInputPair(rangeEl, numEl, min, max, fallback) {
+    rangeEl.addEventListener("input", function () {
+      numEl.value = rangeEl.value;
+      recalcROI();
+    });
+    numEl.addEventListener("input", function () {
+      var v = clamp(numEl.value, min, max, fallback);
+      rangeEl.value = String(Math.min(Number(rangeEl.max), Math.max(Number(rangeEl.min), v)));
+      recalcROI();
+    });
+  }
+
+  // Event wiring
+  el.btnHvac.addEventListener("click", function () { switchMode("hvac"); });
+  el.btnDental.addEventListener("click", function () { switchMode("dental"); });
+  el.btnResetTop.addEventListener("click", function () {
+    state.step = 0;
+    state.branch = null;
+    state.selectedSlot = null;
+    renderPhone();
+  });
+
+  syncInputPair(el.missedRange, el.missedNum, 1, 80, 12);
+  syncInputPair(el.valueRange, el.valueNum, 50, 10000, 650);
+  syncInputPair(el.rateRange, el.rateNum, 5, 80, 35);
+
+  el.tier349.addEventListener("click", function () {
+    state.retainer = 349;
+    el.tier349.classList.add("active");
+    el.tier499.classList.remove("active");
+    recalcROI();
+  });
+
+  el.tier499.addEventListener("click", function () {
+    state.retainer = 499;
+    el.tier499.classList.add("active");
+    el.tier349.classList.remove("active");
+    recalcROI();
+  });
+
+  // Initial render
+  switchMode("hvac");
+})();
+</script>
+</body>
+</html>

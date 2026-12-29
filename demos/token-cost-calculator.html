@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Token-Cost Audit &amp; Model-Routing Calculator (2027 Edition)</title>
+<style>
+  :root {
+    --bg: #08101c;
+    --bg-elev: #0f192b;
+    --card: #132037;
+    --card-2: #182846;
+    --line: rgba(148, 163, 184, 0.18);
+    --text: #eef2ff;
+    --muted: #98a8c4;
+    --accent: #38bdf8;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.12);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.12);
+    --danger: #fb7185;
+    --danger-bg: rgba(251, 113, 133, 0.12);
+    --radius: 14px;
+    --shadow: 0 12px 34px rgba(2, 6, 23, 0.45);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  body.light {
+    --bg: #f3f6fb;
+    --bg-elev: #ffffff;
+    --card: #ffffff;
+    --card-2: #f8fafc;
+    --line: rgba(15, 23, 42, 0.12);
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --ok: #047857;
+    --ok-bg: #ecfdf5;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --danger: #be123c;
+    --danger-bg: #fff1f2;
+    --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; }
+  .banner {
+    background: rgba(56, 189, 248, 0.1);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 9px 20px;
+    font-size: 12.5px;
+    text-align: center;
+    color: var(--text);
+  }
+  .banner strong { color: var(--accent); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+  header.top {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; background: rgba(52, 211, 153, 0.14); color: var(--ok);
+    border: 1px solid rgba(52, 211, 153, 0.32); margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 6px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -0.02em; }
+  .sub { margin: 0; color: var(--muted); font-size: 14px; max-width: 720px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font-family: var(--font); font-size: 13px; font-weight: 600; cursor: pointer;
+    border-radius: 10px; padding: 9px 14px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); transition: border-color .15s ease, background .15s ease;
+  }
+  button:hover { border-color: var(--accent); background: var(--card-2); }
+  button.primary { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: transparent; color: #fff; }
+  button.primary:hover { opacity: 0.94; }
+  button.ghost { background: transparent; }
+  button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .kpi .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .kpi .val { font-size: 27px; font-weight: 800; margin: 5px 0 2px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi .val.ok { color: var(--ok); }
+  .kpi .val.danger { color: var(--danger); }
+  .kpi .val.warn { color: var(--warn); }
+  .kpi .note { font-size: 12px; color: var(--muted); }
+  .layout { display: grid; grid-template-columns: 370px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow); margin-bottom: 18px;
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .field { margin-bottom: 13px; }
+  .field label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .field label span.val-pill { color: var(--accent); font-family: var(--mono); }
+  input[type="text"], input[type="number"], select {
+    width: 100%; background: var(--bg-elev); color: var(--text); border: 1px solid var(--line);
+    border-radius: 9px; padding: 9px 11px; font-family: var(--font); font-size: 13px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .split-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--line); }
+  .split-simple { background: #34d399; }
+  .split-complex { background: #38bdf8; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 10px 9px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  td.num, th.num { text-align: right; }
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  .pill.danger { background: var(--danger-bg); border-color: rgba(251, 113, 133, 0.4); color: var(--danger); }
+  .pill.ok { background: var(--ok-bg); border-color: rgba(52, 211, 153, 0.4); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); border-color: rgba(251, 191, 36, 0.4); color: var(--warn); }
+  .chart-box {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+    margin-bottom: 14px;
+  }
+  svg#barChart { width: 100%; height: auto; display: block; color: var(--text); }
+  .layout > aside, .layout > main { min-width: 0; }
+  .caveat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+  .caveat-card { background: var(--warn-bg); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 11px; padding: 12px 14px; font-size: 12.5px; }
+  .caveat-card strong { display: block; color: var(--warn); margin-bottom: 4px; }
+  .rec-box {
+    background: var(--ok-bg); border: 1px solid rgba(52, 211, 153, 0.36); border-radius: 12px;
+    padding: 14px 16px; font-size: 13px;
+  }
+  .rec-box h3 { margin: 0 0 6px; font-size: 14px; color: var(--ok); }
+  footer {
+    margin-top: 24px; padding: 14px 16px; border-radius: var(--radius);
+    background: var(--card); border: 1px solid var(--line); font-size: 12px; color: var(--muted);
+  }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #f8fafc;
+    border: 1px solid rgba(56, 189, 248, 0.5); padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <strong>Dec 28, 2026 Pricing &amp; Policy Update:</strong> Gemini 3.8/3.6 Flash doubles Jan 1, 2027 ($0.75/$3.75 → $1.50/$7.50 per 1M), Gemini 4 Argon retired Dec 15 (routes to Carbon at $4/$20), Gemini 4 cache writes add 1.25x fee Jan 12, 2027, and Claude Opus 5.6 requires 30-day retention unless approved for ZDR. Modeling tool only — verify live vendor pricing before budgeting.
+  </div>
+
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <span class="badge">2027 FinOps Edition • 100% Offline • Zero External CDNs</span>
+        <h1>LLM Token-Cost Audit &amp; Model-Routing Calculator</h1>
+        <p class="sub">Estimate monthly API spend before and after the Jan 1, 2027 pricing shift, test smart task-based model routing (simple vs. complex), model caching &amp; output caps, and export a clean client-ready CSV or TXT Audit Report.</p>
+      </div>
+      <div class="actions">
+        <button id="themeBtn" class="ghost" type="button">Light / Dark</button>
+        <button id="exportTxtBtn" class="primary" type="button">Export Audit Report (.TXT)</button>
+        <button id="exportCsvBtn" type="button">Export Table (.CSV)</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Current Bill (Dec 2026)</div>
+        <div class="val" id="kpiPre">$0</div>
+        <div class="note" id="kpiPreNote">Single-model baseline</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Projected Bill (Jan 1, 2027)</div>
+        <div class="val danger" id="kpiPost">$0</div>
+        <div class="note" id="kpiPostNote">Unoptimized 2027 bill</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Optimized Routed Bill</div>
+        <div class="val ok" id="kpiOpt">$0</div>
+        <div class="note" id="kpiOptNote">Split + caching + caps</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Est. Savings vs. Jan 2027</div>
+        <div class="val warn" id="kpiSavings">$0/mo</div>
+        <div class="note" id="kpiSavingsNote">$0/yr projected</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <aside>
+        <section class="panel">
+          <h2>1. Client &amp; Token Volume</h2>
+          <div class="field">
+            <label for="clientName">Client / Team Name</label>
+            <input id="clientName" type="text" value="Sample SaaS Startup">
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <label for="inputM">Input Tokens (M/mo)</label>
+              <input id="inputM" type="number" min="0" step="1" value="400">
+            </div>
+            <div class="field">
+              <label for="outputM">Output Tokens (M/mo)</label>
+              <input id="outputM" type="number" min="0" step="1" value="100">
+            </div>
+          </div>
+          <div class="field">
+            <label for="currentModel">Current Primary Model</label>
+            <select id="currentModel"></select>
+          </div>
+          <div class="two-col" style="margin-top:6px;">
+            <button class="small" type="button" data-preset="100,25">Starter (100M/25M)</button>
+            <button class="small" type="button" data-preset="400,100">Growth (400M/100M)</button>
+            <button class="small" type="button" data-preset="1200,300">Scale (1.2B/300M)</button>
+            <button class="small" type="button" data-preset="2500,600">Agency (2.5B/600M)</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>2. Model-Routing Strategy</h2>
+          <div class="field">
+            <label for="simplePct">Simple Tasks Routed to Fast/Lite Model <span class="val-pill" id="simplePctLbl">70%</span></label>
+            <input id="simplePct" type="range" min="0" max="100" step="5" value="70">
+            <div class="split-bar">
+              <div id="barSimple" class="split-simple" style="width:70%;"></div>
+              <div id="barComplex" class="split-complex" style="width:30%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;">
+              <span id="lblSimpleTokens">Simple: 70%</span>
+              <span id="lblComplexTokens">Complex: 30%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="simpleModel">Simple-Task Target Model</label>
+            <select id="simpleModel"></select>
+          </div>
+          <div class="field">
+            <label for="complexModel">Complex-Task Target Model</label>
+            <select id="complexModel"></select>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>3. Guardrails (Optional Levers)</h2>
+          <div class="field">
+            <label for="cacheSavings">Input Prompt-Cache Discount <span class="val-pill" id="cacheSavingsLbl">0%</span></label>
+            <input id="cacheSavings" type="range" min="0" max="60" step="5" value="0">
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Conservative default is 0%. Adjust based on verified repeated-prefix cache hits.</div>
+          </div>
+          <div class="field">
+            <label for="outputCap">Output Token Cap Reduction <span class="val-pill" id="outputCapLbl">0%</span></label>
+            <input id="outputCap" type="range" min="0" max="40" step="5" value="0">
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Models stricter max_tokens / concise JSON schema caps.</div>
+          </div>
+        </section>
+      </aside>
+
+      <main>
+        <section class="panel">
+          <h2>Monthly Cost Breakdown (Pre-2027 vs. Jan 1, 2027 vs. Routed)</h2>
+          <div class="chart-box">
+            <svg id="barChart" viewBox="0 0 760 270" role="img" aria-label="Monthly LLM Cost Comparison Bar Chart"></svg>
+          </div>
+          <div class="rec-box" id="recBox"></div>
+        </section>
+
+        <section class="panel">
+          <h2>All-Model Late-2026 &amp; Jan 1, 2027 Pricing Matrix</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">Pre-2027 In/Out</th>
+                  <th class="num">Jan 1, 2027 In/Out</th>
+                  <th class="num">Dec 2026 Bill</th>
+                  <th class="num">Jan 2027 Bill</th>
+                  <th class="num">Annual Impact</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="matrixBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Late-December 2026 Migration &amp; Compliance Gotchas</h2>
+          <div class="caveat-grid">
+            <div class="caveat-card">
+              <strong>Claude Opus 5.6 — 30-Day Retention / ZDR</strong>
+              Opus 5.6 is a Covered Model requiring 30-day data retention by default. Legacy ZDR agreements do not auto-cover it and can return 400 errors unless explicitly approved (Enterprise Frontier Safeguards). Use Sonnet 5.6 if strict ZDR is required.
+            </div>
+            <div class="caveat-card">
+              <strong>Claude 5.6 — Thinking Block History</strong>
+              Both Sonnet 5.6 and Opus 5.6 enforce append-only conversation history when returning thinking blocks. Mutating earlier turns, system prompts, or tool definitions mid-loop triggers a validation error.
+            </div>
+            <div class="caveat-card">
+              <strong>Gemini 4 Argon Retired &amp; Cache-Write Fee</strong>
+              Gemini 4 Argon retired Dec 15, 2026 and auto-routes to Gemini 4 Carbon ($4.00/$20.00 per 1M). Starting Jan 12, 2027, Gemini 4 cache writes carry a 1.25x base input rate (cached reads stay heavily discounted).
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <strong>Modeling Assumptions &amp; Disclaimer:</strong> Prices reflect standard per-1M-token rates provided for late 2026 / Jan 1, 2027 planning (Gemini Helium $1.50/$7.50, Gemini 3.8/3.6 Flash $0.75/$3.75 doubling to $1.50/$7.50 on Jan 1, 2027, Gemini Flash-Lite $0.30/$2.50, Claude Sonnet 5.6 $2/$10, Claude Opus 5.6 $4/$20 with mandatory 30-day retention default unless approved for ZDR, Gemini 4 Carbon $4/$20 replacing retired Argon as of Dec 15, 2026, plus Gemini 4 1.25x cache-write fee effective Jan 12, 2027). Savings are directional estimates based on your inputs — actual API bills vary by tokenizer, batching, caching eligibility, retries, and quality evaluations. Always run evals before shifting production traffic. 100% offline — zero data leaves your browser.
+    </footer>
+  </div>
+
+  <div id="toast" class="toast">Done</div>
+
+<script>
+(function() {
+  "use strict";
+
+  var MODELS = [
+    { id: "flash_lite", name: "Gemini Flash-Lite", preIn: 0.30, preOut: 2.50, postIn: 0.30, postOut: 2.50, note: "Lowest cost tier" },
+    { id: "flash_38", name: "Gemini 3.8 / 3.6 Flash", preIn: 0.75, preOut: 3.75, postIn: 1.50, postOut: 7.50, note: "Doubles Jan 1, 2027" },
+    { id: "helium", name: "Gemini Helium", preIn: 1.50, preOut: 7.50, postIn: 1.50, postOut: 7.50, note: "Mid-tier steady" },
+    { id: "sonnet_56", name: "Claude Sonnet 5.6", preIn: 2.00, preOut: 10.00, postIn: 2.00, postOut: 10.00, note: "ZDR-safe" },
+    { id: "opus_56", name: "Claude Opus 5.6", preIn: 4.00, preOut: 20.00, postIn: 4.00, postOut: 20.00, note: "30-day retention" },
+    { id: "argon_4", name: "Gemini 4 Carbon (ex-Argon)", preIn: 4.00, preOut: 20.00, postIn: 4.00, postOut: 20.00, note: "Argon retired Dec 15" }
+  ];
+
+  function getModel(id) {
+    return MODELS.find(function(m) { return m.id === id; }) || MODELS[0];
+  }
+
+  function fmtUSD(val) {
+    var abs = Math.abs(val);
+    var opts = abs >= 1000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+    return (val < 0 ? "-" : "") + "$" + abs.toLocaleString("en-US", opts);
+  }
+
+  function calcCost(inM, outM, inPrice, outPrice) {
+    return (inM * inPrice) + (outM * outPrice);
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(function() { t.classList.remove("show"); }, 1800);
+  }
+
+  function populateSelects() {
+    var opts = MODELS.map(function(m) {
+      return '<option value="' + m.id + '">' + m.name + ' ($' + m.postIn.toFixed(2) + '/$' + m.postOut.toFixed(2) + ' per M)</option>';
+    }).join("");
+    var cur = document.getElementById("currentModel");
+    var smp = document.getElementById("simpleModel");
+    var cmp = document.getElementById("complexModel");
+    cur.innerHTML = opts;
+    smp.innerHTML = opts;
+    cmp.innerHTML = opts;
+    cur.value = "flash_38";
+    smp.value = "flash_lite";
+    cmp.value = "helium";
+  }
+
+  function readState() {
+    var inM = Math.max(0, Number(document.getElementById("inputM").value) || 0);
+    var outM = Math.max(0, Number(document.getElementById("outputM").value) || 0);
+    var cur = getModel(document.getElementById("currentModel").value);
+    var smp = getModel(document.getElementById("simpleModel").value);
+    var cmp = getModel(document.getElementById("complexModel").value);
+    var simplePct = Number(document.getElementById("simplePct").value) || 0;
+    var cacheDisc = Number(document.getElementById("cacheSavings").value) || 0;
+    var capDisc = Number(document.getElementById("outputCap").value) || 0;
+    var client = (document.getElementById("clientName").value || "Client").trim();
+
+    var preBill = calcCost(inM, outM, cur.preIn, cur.preOut);
+    var postBill = calcCost(inM, outM, cur.postIn, cur.postOut);
+
+    var effInM = inM * (1 - cacheDisc / 100);
+    var effOutM = outM * (1 - capDisc / 100);
+    var sFrac = simplePct / 100;
+    var cFrac = 1 - sFrac;
+
+    var optSimpleCost = calcCost(effInM * sFrac, effOutM * sFrac, smp.postIn, smp.postOut);
+    var optComplexCost = calcCost(effInM * cFrac, effOutM * cFrac, cmp.postIn, cmp.postOut);
+    var optBill = optSimpleCost + optComplexCost;
+
+    var savingsMo = postBill - optBill;
+    var savingsPct = postBill > 0 ? (savingsMo / postBill) * 100 : 0;
+
+    return {
+      client: client, inM: inM, outM: outM, cur: cur, smp: smp, cmp: cmp,
+      simplePct: simplePct, cacheDisc: cacheDisc, capDisc: capDisc,
+      preBill: preBill, postBill: postBill, optBill: optBill,
+      optSimpleCost: optSimpleCost, optComplexCost: optComplexCost,
+      savingsMo: savingsMo, savingsYr: savingsMo * 12, savingsPct: savingsPct
+    };
+  }
+
+  function renderChart(s) {
+    var svg = document.getElementById("barChart");
+    var data = [
+      { label: "Dec 2026\n(" + s.cur.name.replace("Gemini ", "").replace("Claude ", "") + ")", val: s.preBill, color: "#64748b" },
+      { label: "Jan 1, 2027\n(Unoptimized)", val: s.postBill, color: "#fb7185" },
+      { label: "Optimized\n(Routed + Caps)", val: s.optBill, color: "#34d399" }
+    ];
+    var maxVal = Math.max(10, data[0].val, data[1].val, data[2].val);
+    var chartTop = 34;
+    var chartBottom = 212;
+    var chartHeight = chartBottom - chartTop;
+    var slotW = 210;
+    var barW = 104;
+    var startX = 95;
+
+    var grid = "";
+    for (var i = 0; i <= 4; i++) {
+      var y = chartBottom - (chartHeight * i) / 4;
+      var tick = (maxVal * i) / 4;
+      grid += '<line x1="65" y1="' + y.toFixed(1) + '" x2="725" y2="' + y.toFixed(1) + '" stroke="rgba(148,163,184,0.2)" stroke-width="1"/>';
+      grid += '<text x="58" y="' + (y + 4).toFixed(1) + '" text-anchor="end" fill="var(--muted)" font-size="11">' + fmtUSD(tick).replace(".00", "") + '</text>';
+    }
+
+    var bars = data.map(function(d, idx) {
+      var h = Math.max(2, (d.val / maxVal) * chartHeight);
+      var x = startX + idx * slotW + (slotW - barW) / 2;
+      var y = chartBottom - h;
+      var lines = d.label.split("\n");
+      return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="8" fill="' + d.color + '"/>' +
+        '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" text-anchor="middle" fill="currentColor" font-size="13" font-weight="700">' + fmtUSD(d.val) + '</text>' +
+        '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (chartBottom + 20) + '" text-anchor="middle" fill="var(--muted)" font-size="12" font-weight="600">' + lines[0] + '</text>' +
+        '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (chartBottom + 36) + '" text-anchor="middle" fill="var(--muted)" font-size="11">' + (lines[1] || "") + '</text>';
+    }).join("");
+
+    svg.innerHTML = grid + bars;
+  }
+
+  function renderMatrix(s) {
+    var body = document.getElementById("matrixBody");
+    body.innerHTML = MODELS.map(function(m) {
+      var pre = calcCost(s.inM, s.outM, m.preIn, m.preOut);
+      var post = calcCost(s.inM, s.outM, m.postIn, m.postOut);
+      var diffYr = (post - pre) * 12;
+      var badgeClass = m.postIn > m.preIn ? "danger" : (m.id === "flash_lite" ? "ok" : "warn");
+      var isCurrent = m.id === s.cur.id ? ' <span class="pill warn">Current</span>' : "";
+      return '<tr>' +
+        '<td><strong>' + m.name + '</strong>' + isCurrent + '</td>' +
+        '<td class="num">$' + m.preIn.toFixed(2) + ' / $' + m.preOut.toFixed(2) + '</td>' +
+        '<td class="num">$' + m.postIn.toFixed(2) + ' / $' + m.postOut.toFixed(2) + '</td>' +
+        '<td class="num">' + fmtUSD(pre) + '</td>' +
+        '<td class="num"><strong>' + fmtUSD(post) + '</strong></td>' +
+        '<td class="num">' + (diffYr > 0 ? "+" + fmtUSD(diffYr) : fmtUSD(diffYr)) + '</td>' +
+        '<td><span class="pill ' + badgeClass + '">' + m.note + '</span></td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  function renderAll() {
+    var s = readState();
+    document.getElementById("simplePctLbl").textContent = s.simplePct + "%";
+    document.getElementById("barSimple").style.width = s.simplePct + "%";
+    document.getElementById("barComplex").style.width = (100 - s.simplePct) + "%";
+    document.getElementById("lblSimpleTokens").textContent = "Simple: " + s.simplePct + "%";
+    document.getElementById("lblComplexTokens").textContent = "Complex: " + (100 - s.simplePct) + "%";
+    document.getElementById("cacheSavingsLbl").textContent = s.cacheDisc + "%";
+    document.getElementById("outputCapLbl").textContent = s.capDisc + "%";
+
+    document.getElementById("kpiPre").textContent = fmtUSD(s.preBill);
+    document.getElementById("kpiPreNote").textContent = s.cur.name + " (Dec 2026 rate)";
+    document.getElementById("kpiPost").textContent = fmtUSD(s.postBill);
+    var deltaPct = s.preBill > 0 ? (((s.postBill - s.preBill) / s.preBill) * 100).toFixed(0) : "0";
+    document.getElementById("kpiPostNote").textContent = s.postBill > s.preBill ? ("+" + deltaPct + "% vs. Dec 2026") : "Flat vs. Dec 2026";
+    document.getElementById("kpiOpt").textContent = fmtUSD(s.optBill);
+    document.getElementById("kpiOptNote").textContent = s.simplePct + "% " + s.smp.name.replace("Gemini ", "") + " / " + (100 - s.simplePct) + "% " + s.cmp.name.replace("Gemini ", "");
+    document.getElementById("kpiSavings").textContent = (s.savingsMo >= 0 ? fmtUSD(s.savingsMo) : fmtUSD(s.savingsMo)) + "/mo";
+    document.getElementById("kpiSavingsNote").textContent = fmtUSD(s.savingsYr) + "/yr (" + s.savingsPct.toFixed(1) + "%)";
+
+    var rec = document.getElementById("recBox");
+    var verb = s.savingsMo >= 0 ? "saves an estimated " : "adds an estimated ";
+    rec.innerHTML = '<h3>Routing Snapshot for ' + s.client.replace(/</g, "&lt;") + '</h3>' +
+      '<p style="margin:0;">Moving <strong>' + s.simplePct + '%</strong> of volume to <strong>' + s.smp.name + '</strong> (' + fmtUSD(s.optSimpleCost) + '/mo) and keeping <strong>' + (100 - s.simplePct) + '%</strong> on <strong>' + s.cmp.name + '</strong> (' + fmtUSD(s.optComplexCost) + '/mo)' +
+      (s.cacheDisc > 0 || s.capDisc > 0 ? ' with ' + s.cacheDisc + '% input caching discount and ' + s.capDisc + '% output-cap reduction' : '') +
+      ' ' + verb + '<strong>' + fmtUSD(Math.abs(s.savingsMo)) + '/mo</strong> (<strong>' + fmtUSD(Math.abs(s.savingsYr)) + '/yr</strong>) vs. staying unoptimized on ' + s.cur.name + ' after Jan 1, 2027.</p>';
+
+    renderChart(s);
+    renderMatrix(s);
+  }
+
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function csvCell(v) {
+    return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  }
+
+  populateSelects();
+  renderAll();
+
+  ["clientName", "inputM", "outputM", "currentModel", "simplePct", "simpleModel", "complexModel", "cacheSavings", "outputCap"].forEach(function(id) {
+    document.getElementById(id).addEventListener("input", renderAll);
+    document.getElementById(id).addEventListener("change", renderAll);
+  });
+
+  document.querySelectorAll("button[data-preset]").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var parts = btn.dataset.preset.split(",");
+      document.getElementById("inputM").value = parts[0];
+      document.getElementById("outputM").value = parts[1];
+      renderAll();
+      showToast("Preset loaded");
+    });
+  });
+
+  document.getElementById("exportCsvBtn").addEventListener("click", function() {
+    var s = readState();
+    var rows = [
+      ["Client", "Model", "Pre-2027 In ($/M)", "Pre-2027 Out ($/M)", "Jan 2027 In ($/M)", "Jan 2027 Out ($/M)", "Dec 2026 Monthly ($)", "Jan 2027 Monthly ($)", "Annual Delta ($)"]
+    ];
+    MODELS.forEach(function(m) {
+      var pre = calcCost(s.inM, s.outM, m.preIn, m.preOut);
+      var post = calcCost(s.inM, s.outM, m.postIn, m.postOut);
+      rows.push([s.client, m.name, m.preIn.toFixed(2), m.preOut.toFixed(2), m.postIn.toFixed(2), m.postOut.toFixed(2), pre.toFixed(2), post.toFixed(2), ((post - pre) * 12).toFixed(2)]);
+    });
+    rows.push([]);
+    rows.push(["Optimized Routed Scenario", s.simplePct + "% " + s.smp.name + " / " + (100 - s.simplePct) + "% " + s.cmp.name, "Cache Disc: " + s.cacheDisc + "%", "Output Cap: " + s.capDisc + "%", "", "", "", s.optBill.toFixed(2), "Est Monthly Savings vs Current Jan 2027: " + s.savingsMo.toFixed(2)]);
+    downloadFile("LLM_Token_Cost_Audit.csv", rows.map(function(r) { return r.map(csvCell).join(","); }).join("\n"), "text/csv;charset=utf-8");
+    showToast("Exported CSV");
+  });
+
+  document.getElementById("exportTxtBtn").addEventListener("click", function() {
+    var s = readState();
+    var lines = [
+      "LLM TOKEN-COST AUDIT & MODEL-ROUTING REPORT (2027 EDITION)",
+      "Generated: " + new Date().toISOString().slice(0, 10),
+      "Client: " + s.client,
+      "================================================================",
+      "1. MONTHLY VOLUME ASSUMPTIONS",
+      "   Input Tokens:  " + s.inM + "M / month",
+      "   Output Tokens: " + s.outM + "M / month",
+      "   Current Model: " + s.cur.name,
+      "",
+      "2. BASELINE BILL IMPACT",
+      "   Dec 2026 Monthly Bill:     " + fmtUSD(s.preBill),
+      "   Jan 1, 2027 Monthly Bill:  " + fmtUSD(s.postBill),
+      "   Annualized Price Increase: " + fmtUSD((s.postBill - s.preBill) * 12),
+      "",
+      "3. RECOMMENDED ROUTED SCENARIO",
+      "   Simple Tasks (" + s.simplePct + "%):  " + s.smp.name + " -> " + fmtUSD(s.optSimpleCost) + "/mo",
+      "   Complex Tasks (" + (100 - s.simplePct) + "%): " + s.cmp.name + " -> " + fmtUSD(s.optComplexCost) + "/mo",
+      "   Prompt-Cache Input Discount: " + s.cacheDisc + "%",
+      "   Output Token Cap Reduction:  " + s.capDisc + "%",
+      "   Optimized Monthly Total:     " + fmtUSD(s.optBill),
+      "   Estimated Savings vs Jan 27: " + fmtUSD(s.savingsMo) + "/mo (" + fmtUSD(s.savingsYr) + "/yr, " + s.savingsPct.toFixed(1) + "%)",
+      "",
+      "4. RECOMMENDED NEXT STEPS",
+      "   - Classify top 10 prompt endpoints into Simple vs. Complex tiers.",
+      "   - Run a 100-sample accuracy/format eval before routing live traffic.",
+      "   - Enable implicit/explicit prompt caching on repeated system prompts.",
+      "   - Enforce max_tokens ceilings & JSON output schemas on verbose tasks.",
+      "",
+      "Disclaimer: Estimates are directional and depend on live vendor pricing,",
+      "actual token distributions, caching hit rates, and model evaluation results."
+    ];
+    downloadFile("LLM_Token_Cost_Audit_Report.txt", lines.join("\n"), "text/plain;charset=utf-8");
+    showToast("Exported TXT report");
+  });
+
+  document.getElementById("themeBtn").addEventListener("click", function() {
+    document.body.classList.toggle("light");
+  });
+})();
+</script>
+</body>
+</html>

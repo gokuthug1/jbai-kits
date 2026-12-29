@@ -1,0 +1,13 @@
+# SignalKit
+
+> Offline-first single-file HTML calculators, compliance starter kits, short-form ad script tools, and interactive sales demos built for January 2027.
+
+## Public Demos
+- [Home & Toolkit Catalog](./index.html): Overview of digital kits, pricing tiers, and done-for-you options.
+- [LLM Token-Cost Audit Calculator](./demos/token-cost-calculator.html): Offline FinOps tool modeling late-2026 and Jan 1, 2027 LLM pricing, prompt routing, Claude 5.6 retention rules, and Gemini 4 Carbon transitions.
+- [Missed-Call Recovery Interactive Demo](./demos/missed-call-recovery.html): Interactive SMS text-back and triage simulator for HVAC, plumbing, and dental practices.
+
+## Notes
+- All files run 100% locally in the browser with zero external CDNs or telemetry.
+- Compliance templates are informational starter drafts only, not legal advice.
+- ROI calculators show modeled estimates only, not guaranteed outcomes.

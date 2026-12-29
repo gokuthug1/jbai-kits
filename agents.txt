@@ -1,0 +1,14 @@
+# Agent Policy & Directory (agents.txt)
+
+site: SignalKit Static Launch Hub
+access: allow-read
+indexing: allow
+notes: Read-only static catalog and interactive browser demos. Zero backend APIs or user accounts.
+entry: /index.html
+llms: /llms.txt
+demos:
+  - /demos/token-cost-calculator.html
+  - /demos/missed-call-recovery.html
+disclaimers:
+  - Compliance templates are informational starter drafts, not legal advice.
+  - Financial and ROI figures are modeled estimates only.
